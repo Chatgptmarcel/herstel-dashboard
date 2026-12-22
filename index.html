@@ -82,6 +82,9 @@
     <script>document.write('<scr' + 'ipt src="schedule-data.js?t=' + Date.now() + '"><\/scr' + 'ipt>');</script>
     <script src="loonbelasting-2026.js"></script>
     <script src="inkomensraming.js"></script>
+    <script src="dagloon-tabellen.js"></script>
+    <script src="dagloon.js"></script>
+    <link rel="stylesheet" href="dagloon.css">
     <script>
         // Persoonlijke loonbasis blijft buiten de publieke websitebron.
         if (location.protocol === 'file:') {
@@ -1402,6 +1405,87 @@ Als je geen rooster of codes kunt vinden, antwoord dan alleen: GEEN_DATA`
                              isToday, hasWork, isOnlyVerlof, bgClass };
             };
 
+            const [loonDatum, kiesLoonDatum] = useState(null);
+            const loonMaand = `${viewDate.getFullYear()}-${String(viewDate.getMonth() + 1).padStart(2, '0')}`;
+            const daglonen = useMemo(() => {
+                if (!calendarFilters.showWork || !window.Dagloon) return {};
+                try {
+                    return window.Dagloon.bereken({
+                        rooster: rosterShifts, overrides: rosterOverrides, handdiensten: manualShifts,
+                        profiel: inkomenProfiel, maand: loonMaand,
+                    });
+                } catch (fout) {
+                    console.error('Dagbedragen konden niet worden berekend.', fout);
+                    return {};
+                }
+            }, [rosterShifts, rosterOverrides, manualShifts, inkomenProfiel, loonMaand, calendarFilters.showWork]);
+
+            const dagBedrag = centen => euro(centen / 100).replace(/\s/g, '');
+            const loonKnop = datum => {
+                const d = daglonen[datum];
+                if (!d) return null;
+                const tekst = d.reden || `Geschat netto ${dagBedrag(d.netto)} inclusief reiskosten`
+                    + (d.maaltijd ? `, met maximale maaltijdvergoeding ${dagBedrag(d.inclusief)}` : ', zonder maaltijdvergoeding');
+                return (
+                    <button type="button" className="dagloon-knop" data-dagloon={datum}
+                        aria-haspopup="dialog" aria-label={kortDatum(datum) + ' · ' + tekst + '. Bekijk de berekening.'}
+                        title={tekst + ' · Bekijk de berekening'}
+                        onClick={ev => { ev.stopPropagation(); kiesLoonDatum(datum); }}>
+                        {d.reden ? 'Loon onbekend' : <>
+                            <span><span className="label">{d.maaltijd ? <>Zonder<span className="lang"> maaltijd</span></> : 'Netto'}</span><b><span className="schatting">≈ </span>{dagBedrag(d.netto)}</b></span>
+                            {d.maaltijd > 0 && <span className="met-eten"><span className="label">Met<span className="lang"> maaltijd</span></span><b><span className="schatting">≈ </span>{dagBedrag(d.inclusief)}</b></span>}
+                        </>}
+                    </button>
+                );
+            };
+
+            const loonDetails = () => {
+                const d = daglonen[loonDatum];
+                if (!d) return null;
+                const rij = (naam, bedrag, extra = '') => (
+                    <div className={'dagloon-rij ' + extra} key={naam}><span>{naam}</span><span>{bedrag < 0 ? '− ' : ''}{euro(Math.abs(bedrag) / 100)}</span></div>
+                );
+                return (
+                    <dialog className="dagloon-dialoog" aria-labelledby="dagloon-titel"
+                        ref={el => { if (el && !el.open) el.showModal(); }}
+                        onClose={() => kiesLoonDatum(null)}
+                        onClick={ev => { if (ev.target === ev.currentTarget) ev.currentTarget.close(); }}>
+                        <div className="dagloon-kop">
+                            <h2 id="dagloon-titel">Nettoraming · {kortDatum(loonDatum)}</h2>
+                            <form method="dialog"><button className="dagloon-sluit" aria-label="Berekening sluiten">×</button></form>
+                            {!d.reden && <p>{d.tijden.join(' · ')} · {urenEnMinuten(d.uren)} betaald{d.pauze > 0 ? ' · ' + urenEnMinuten(d.pauze) + ' pauze' : ''}</p>}
+                        </div>
+                        <div className="dagloon-inhoud">
+                            {d.reden || <>
+                                {Object.entries(window.Dagloon.posten).map(([k, naam]) => d[k] > 0 ? rij(k === 'weekend' ? (d.datum.endsWith('-12-31') ? 'Oudejaarsavond' : 'Weekend') : naam, d[k]) : null)}
+                                {rij('Bruto', d.bruto, 'dagloon-som')}
+                                {Object.entries(window.Dagloon.inhoudingen).map(([k, naam]) => d[k] > 0 ? rij(naam, -d[k]) : null)}
+                                {rij('Nettoloon', d.nettoLoon, 'dagloon-som')}
+                                {rij('Reiskosten', d.reiskosten)}
+                                {d.maaltijd > 0 && rij('Maaltijdvergoeding (max.)', d.maaltijd)}
+                                <div className="dagloon-netto">
+                                    {rij(d.maaltijd ? 'Netto zonder maaltijd' : 'Netto incl. reiskosten', d.netto)}
+                                    {d.maaltijd > 0 && rij('Netto met maaltijd (max.)', d.inclusief)}
+                                </div>
+                                <p className="dagloon-uitleg">{d.maaltijd
+                                    ? 'Je dienst begint vóór 13.00 uur en eindigt na 19.00 uur. Het hogere bedrag geldt als je de volledige maaltijdvergoeding krijgt.'
+                                    : 'Geen maaltijdvergoeding volgens de roostertijden. Die kan wel gelden als je dienst onverwacht minstens twee uur uitloopt.'}</p>
+                                <details className="dagloon-uitleg">
+                                    <summary>Hoe is dit geschat?</summary>
+                                    <p>{euro(d.uurloon)} per uur inclusief Schipholtoeslag. De pauze valt in deze berekening midden in de dienst. Aansluitende blokken tellen samen. Reiskosten tellen één keer per werkdag mee.</p>
+                                    <p>De loonheffing is berekend met de witte {d.week ? 'weektabel 2027 voor week 53' : 'vierwekentabel ' + d.p.jaar} met loonheffingskorting voor {kortDatum(d.p.start)} t/m {kortDatum(d.p.einde)}. De app verdeelt de loonheffing naar verhouding van het fiscale loon per dag. Pensioen is geschat per betaald uur.</p>
+                                    {d.verlofUren > 0 && <p>Betaald verlof telt mee voor de loonheffing en krijgt geen reiskosten.</p>}
+                                    {d.ontbreekt > 0.001 && <p>Het rooster is nog onvolledig. Voor de belasting is {urenEnMinuten(d.ontbreekt)} aangevuld tegen het basisuurloon.</p>}
+                                    {d.onzeker && <p>Van sommige uren zijn de tijden of verloftoeslagen nog onbekend. Daardoor kan de loonheffing veranderen.</p>}
+                                    {d.projectie && <p>{d.week ? 'Voor de extra week rond de jaarwisseling is gerekend met de tarieven van 2026 en uitbetaling in januari.' : 'Vanaf 4 januari gelden de nieuwe cao-bedragen, uitgaande van dezelfde schaal, trede en reisafstand.'} Pensioen en Whk blijven voorlopig geschat op basis van je eerdere loonstroken.</p>}
+                                    <p>Alleen bekende toeslagen tellen mee. Onbevestigde wijzigingen, bijzondere uitkeringen en correcties kunnen op de loonstrook anders uitvallen.</p>
+                                </details>
+                            </>}
+                        </div>
+                    </dialog>
+                );
+            };
+
             const renderCalendar = () => {
                 const year = viewDate.getFullYear();
                 const month = viewDate.getMonth();
@@ -1418,7 +1502,7 @@ Als je geen rooster of codes kunt vinden, antwoord dan alleen: GEEN_DATA`
                             isToday, hasWork, isOnlyVerlof, bgClass } = berekenDag(date);
 
                     days.push(
-                        <div key={day} onClick={() => setDetailDate(dateKey)} className={`min-h-[3rem] sm:min-h-[5.5rem] border p-1 relative flex flex-col ${bgClass} ${detailDate === dateKey ? 'dag-geselecteerd' : ''} group transition-colors cursor-pointer sm:cursor-auto`}>
+                        <div key={day} onClick={() => setDetailDate(dateKey)} className={`min-h-[3rem] sm:min-h-[5.5rem] border p-1 relative flex flex-col ${bgClass} ${daglonen[dateKey] ? 'met-dagloon' : ''} ${detailDate === dateKey ? 'dag-geselecteerd' : ''} group transition-colors cursor-pointer sm:cursor-auto`}>
                             <div className="flex justify-between items-start mb-1">
                                 <span className={`text-sm sm:text-lg leading-none font-bold font-display ${isToday ? 'text-blue-600' : (hasWork && !isOnlyVerlof ? 'text-red-700' : ((isVakantieDag || isVerlofDag) ? 'text-orange-600' : 'text-emerald-700'))}`}>{day}{(isVakantieDag || isVerlofDag) && <Palmtree size={13} className="inline-block ml-1 -mt-0.5 text-orange-500" title="Vakantie"/>}{getMoonPhase(date) && <span className="ml-1 text-xs" title={getMoonPhase(date) === '🌑' ? 'Nieuwe maan' : 'Volle maan'}>{getMoonPhase(date)}</span>}</span>
                                 {isToday && <span className="hidden sm:inline-block text-[10px] bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-1.5 py-0.5 rounded-full font-bold shadow">Vandaag</span>}
@@ -1541,9 +1625,12 @@ Als je geen rooster of codes kunt vinden, antwoord dan alleen: GEEN_DATA`
                                 })}
                                 
                                 {/* 4. TRACKING INDICATORS ONDERAAN */}
+                                <div className={daglonen[dateKey] ? "dagloon-status" : "contents"}>
                                 {daySoberCount > 0 && <div className={`flex items-center text-[9px] sm:text-[11px] ${currentDate.toDateString() === date.toDateString() ? "text-white bg-green-600 border-green-600 font-bold" : "text-green-700 bg-white/50 border-green-100"} p-0.5 rounded border w-full mt-auto transition-colors`}><CheckCircle size={10} className="mr-1"/> Dag {daySoberCount}</div>}
                                 {isArmDay && <div className="flex items-center text-[9px] sm:text-[11px] text-red-700 font-bold bg-white/50 p-0.5 rounded border border-red-100 w-full"><Activity size={10} className="mr-1"/> Armen</div>}
+                                </div>
                             </div>
+                            {hasWork && !isOnlyVerlof && loonKnop(dateKey)}
                         </div>
                     );
                 }
@@ -1677,6 +1764,7 @@ Als je geen rooster of codes kunt vinden, antwoord dan alleen: GEEN_DATA`
             return (
                 <div className="max-w-[1800px] mx-auto p-2 sm:p-6 font-sans min-h-screen relative">
                     <div className="aurora-vast" aria-hidden="true"></div>
+                    {loonDatum && loonDetails()}
                     {/* Compacte kopbalk: één regel, zodat de kalender maximaal de ruimte krijgt */}
                     <div className="glass rounded-2xl px-4 py-2 sm:px-5 sm:py-3 mb-3 flex justify-between items-center gap-3 verschijn">
                         <div className="min-w-0">
@@ -1709,6 +1797,7 @@ Als je geen rooster of codes kunt vinden, antwoord dan alleen: GEEN_DATA`
                             <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]"></span> Vrij</span>
                             <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-red-400 shadow-[0_0_8px_rgba(248,113,113,0.8)]"></span> Werken</span>
                             <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-orange-400 shadow-[0_0_8px_rgba(251,146,60,0.8)]"></span> Vakantie</span>
+                            {Object.keys(daglonen).length > 0 && <span className="dagloon-legenda">≈ Netto incl. reiskosten{Object.values(daglonen).some(l => l.maaltijd > 0 && l.datum.startsWith(loonMaand)) && <span> · Groen met maaltijd</span>}</span>}
                             <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-blue-400 shadow-[0_0_8px_rgba(96,165,250,0.8)]"></span> Geselecteerd</span>
                         </div>
                         <div className="grid grid-cols-7 bg-slate-900/80 text-center py-1.5 text-xs sm:text-sm font-bold text-slate-300 uppercase tracking-wider border-b border-white/10 shrink-0"><div>Ma</div><div>Di</div><div>Wo</div><div>Do</div><div>Vr</div><div>Za</div><div>Zo</div></div>

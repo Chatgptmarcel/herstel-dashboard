@@ -1,0 +1,67 @@
+/* Bedrag blijft buiten het schuivende deel van een werkdag staan. */
+.dagen-grid > .met-dagloon { min-width: 0; container-type: inline-size; }
+.dagloon-knop {
+    flex: none; width: 100%; margin-top: 3px; border-top: 1px solid #9f123929;
+    padding: 3px 2px 0; color: #881337; font-size: 12px; line-height: 1.28;
+    font-weight: 700; font-variant-numeric: tabular-nums; cursor: pointer;
+}
+.dagloon-knop > span { display: flex; justify-content: space-between; align-items: baseline; gap: 2px; }
+.dagloon-knop b { font-size: 14px; font-weight: 800; white-space: nowrap; }
+.dagloon-knop .met-eten { font-size: 11px; color: #075e51; }
+.dagloon-knop .met-eten b { font-size: 12px; }
+.dagloon-knop:hover { background: #ffffff85; border-radius: 4px; }
+.dagloon-knop:focus-visible, .dagloon-sluit:focus-visible { outline: 2px solid #1d4ed8; outline-offset: 1px; }
+.dag-geselecteerd .dagloon-knop { color: #1e3a8a; border-color: #1e3a8a30; }
+@media (min-width: 640px) and (min-height: 540px) {
+    .kalender-vol .dagen-grid { grid-auto-rows: minmax(8.8rem, 1fr); }
+}
+@container (max-width: 151px) {
+    .dagloon-knop { font-size: 10px; padding-inline: 0; }
+    .dagloon-knop b { font-size: 12px; }
+    .dagloon-knop .met-eten, .dagloon-knop .met-eten b { font-size: 10px; }
+    .dagloon-knop .lang { display: none; }
+}
+@container (max-width: 110px) {
+    .dagloon-knop > span { justify-content: center; }
+    .dagloon-knop .label { display: none; }
+    .dagloon-knop b, .dagloon-knop .met-eten b { font-size: clamp(8px, 17cqi, 12px); letter-spacing: -.025em; }
+}
+@container (max-width: 74px) {
+    .dagloon-knop { font-size: 8px; line-height: 1.14; margin-top: 1px; padding-top: 2px; }
+    .dagloon-knop .schatting { display: none; }
+    .dagloon-knop b { font-size: clamp(7px, 21cqi, 11px); }
+    .dagloon-knop .met-eten b { font-size: clamp(7px, 21cqi, 11px); }
+}
+@media (max-width: 639.9px), (max-height: 539.9px) {
+    .kalender-vol .dagen-grid { grid-auto-rows: minmax(6rem, 1fr); }
+    .dagen-grid > .met-dagloon { padding-inline: 2px; }
+}
+.dagloon-dialoog {
+    margin: auto; padding: 0; border: 0; border-radius: 20px; width: min(94vw, 430px);
+    max-height: 92dvh; overflow-y: auto; overscroll-behavior: contain; color: #19253b;
+    background: white; text-align: left; box-shadow: 0 25px 90px #02061766;
+    font-family: Outfit, system-ui, sans-serif; font-size: 14px; line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+}
+.dagloon-dialoog::backdrop { background: #0f172a99; backdrop-filter: blur(3px); }
+.dagloon-kop { background: #16253d; color: #fff; padding: 18px 20px; position: relative; }
+.dagloon-kop h2 { font-size: 19px; font-weight: 700; margin-right: 35px; }
+.dagloon-kop p { color: #d3e2f5; font-size: 13px; margin-top: 3px; }
+.dagloon-sluit { position: absolute; top: 10px; right: 12px; width: 36px; height: 36px; border-radius: 50%; background: #ffffff24; font-size: 22px; }
+.dagloon-inhoud { padding: 14px 20px 18px; }
+.dagloon-rij { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 2px 0; }
+.dagloon-rij > :last-child { white-space: nowrap; font-weight: 600; }
+.dagloon-som { border-top: 1px solid #e2e8f0; margin-top: 6px; padding: 6px 0; font-weight: 700; }
+.dagloon-netto { margin: 10px -8px; padding: 9px; border-radius: 10px; color: #065347; background: #e0f6ee; font-weight: 700; }
+.dagloon-netto .dagloon-rij > :last-child { font-size: 17px; font-weight: 800; }
+.dagloon-uitleg { color: #475569; font-size: 12.5px; margin-top: 8px; }
+.dagloon-uitleg summary { cursor: pointer; font-weight: 700; color: #304568; }
+.dagloon-uitleg p { margin: 6px 0; }
+
+.dagloon-legenda { color: #fed7e2; }
+.dagloon-legenda span { color: #99f6e4; }
+.dagloon-status { margin-top: auto; display: flex; flex-wrap: wrap; gap: 2px; }
+.dagloon-status > div { flex: 1 1 auto; width: auto; white-space: nowrap; }
+@container (max-width: 134px) {
+    .dagloon-status > div { font-size: 9px; }
+}
