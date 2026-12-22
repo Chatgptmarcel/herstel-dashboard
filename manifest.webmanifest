@@ -1,6 +1,6 @@
 {
-    "name": "Mijn Herstel Dashboard",
-    "short_name": "Herstel",
+    "name": "dasboard",
+    "short_name": "dasboard",
     "description": "Gezondheid, herstel en werkrooster in één overzicht.",
     "lang": "nl",
     "start_url": "./",
