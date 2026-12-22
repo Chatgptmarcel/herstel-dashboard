@@ -2,6 +2,14 @@
 <html lang="nl">
 <head>
     <meta charset="UTF-8">
+    <script>
+        // Verwijder de eenmalige koppelcode uit het adres vóór externe scripts laden.
+        if (location.protocol === 'https:' && location.hash.startsWith('#dagcode=')) {
+            const code = location.hash.slice(9);
+            history.replaceState(null, '', location.pathname + location.search);
+            if (/^[A-Za-z0-9_-]{43}$/.test(code)) sessionStorage.setItem('herstel_dagcode_nieuw', code);
+        }
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
@@ -88,6 +96,7 @@
     <script>
         // Persoonlijke loonbasis blijft buiten de publieke websitebron.
         if (location.protocol === 'file:') {
+            document.write('<scr' + 'ipt src="dagafrekening.local.js?t=' + Date.now() + '"><\/scr' + 'ipt>');
             document.write('<scr' + 'ipt src="inkomen-data.local.js"><\/scr' + 'ipt>');
             document.write('<scr' + 'ipt src="loonstrook-data.js?t=' + Date.now() + '"><\/scr' + 'ipt>');
         }
@@ -1311,6 +1320,19 @@ Als je geen rooster of codes kunt vinden, antwoord dan alleen: GEEN_DATA`
                             return m;
                         })
                         .filter(Boolean);
+                    // Alleen ontbrekende historische kalenderdagen tonen. Bewerk of
+                    // herstel nooit handmatig verborgen roosterregels.
+                    const betaald = daglonen[dateKey];
+                    if (calendarFilters.showWork && betaald?.strook && !(rosterShifts[dateKey] || []).length &&
+                        !(manualShifts[dateKey] || []).some(s => !s.isNote && !s.isG4SShift && !isVakantieEntry(s))) {
+                        for (const tijd of betaald.tijden) {
+                            const [van, tot] = tijd.split('–');
+                            const start = new Date(dateKey + 'T' + van);
+                            const end = new Date(dateKey + 'T' + tot);
+                            if (end < start) end.setDate(end.getDate() + 1);
+                            rosterRaw.push({start, end, summary:'Urenbijlage'});
+                        }
+                    }
                     const finalRoster = calendarFilters.showWork ? filterRosterShifts(rosterRaw).map(s => ({
                         ...s, type: 'roster', sortStart: s.start, sortEnd: s.end
                     })) : [];
@@ -1405,35 +1427,45 @@ Als je geen rooster of codes kunt vinden, antwoord dan alleen: GEEN_DATA`
                              isToday, hasWork, isOnlyVerlof, bgClass };
             };
 
+            const [afrekening, zetAfrekening] = useState(() => window.DAGAFREKENING || null);
+            useEffect(() => {
+                if (location.protocol !== 'https:' || !window.Dagloon?.openDagen) return;
+                let actief = true;
+                window.Dagloon.openDagen(inkomenProfiel?.dagbestand).then(data => {
+                    if (actief && data) zetAfrekening(data);
+                }).catch(() => {});
+                return () => { actief = false; };
+            }, [inkomenProfiel]);
             const [loonDatum, kiesLoonDatum] = useState(null);
             const loonMaand = `${viewDate.getFullYear()}-${String(viewDate.getMonth() + 1).padStart(2, '0')}`;
             const daglonen = useMemo(() => {
                 if (!calendarFilters.showWork || !window.Dagloon) return {};
+                const betaald = window.Dagloon.uitStroken?.(afrekening, loonMaand) || {};
                 try {
-                    return window.Dagloon.bereken({
+                    return { ...window.Dagloon.bereken({
                         rooster: rosterShifts, overrides: rosterOverrides, handdiensten: manualShifts,
                         profiel: inkomenProfiel, maand: loonMaand,
-                    });
+                    }), ...betaald };
                 } catch (fout) {
                     console.error('Dagbedragen konden niet worden berekend.', fout);
-                    return {};
+                    return betaald;
                 }
-            }, [rosterShifts, rosterOverrides, manualShifts, inkomenProfiel, loonMaand, calendarFilters.showWork]);
+            }, [rosterShifts, rosterOverrides, manualShifts, inkomenProfiel, loonMaand, calendarFilters.showWork, afrekening]);
 
             const dagBedrag = centen => euro(centen / 100).replace(/\s/g, '');
             const loonKnop = datum => {
                 const d = daglonen[datum];
                 if (!d) return null;
-                const tekst = d.reden || `Geschat netto ${dagBedrag(d.netto)} inclusief reiskosten`
+                const tekst = d.reden || `${d.strook ? 'Verdeeld volgens loonstrook' : 'Geschat'} netto ${dagBedrag(d.netto)} inclusief reiskosten`
                     + (d.maaltijd ? `, met maximale maaltijdvergoeding ${dagBedrag(d.inclusief)}` : ', zonder maaltijdvergoeding');
                 return (
-                    <button type="button" className="dagloon-knop" data-dagloon={datum}
+                    <button type="button" className="dagloon-knop" data-dagloon={datum} data-bron={d.strook ? 'strook' : 'raming'}
                         aria-haspopup="dialog" aria-label={kortDatum(datum) + ' · ' + tekst + '. Bekijk de berekening.'}
                         title={tekst + ' · Bekijk de berekening'}
                         onClick={ev => { ev.stopPropagation(); kiesLoonDatum(datum); }}>
                         {d.reden ? 'Loon onbekend' : <>
-                            <span><span className="label">{d.maaltijd ? <>Zonder<span className="lang"> maaltijd</span></> : 'Netto'}</span><b><span className="schatting">≈ </span>{dagBedrag(d.netto)}</b></span>
-                            {d.maaltijd > 0 && <span className="met-eten"><span className="label">Met<span className="lang"> maaltijd</span></span><b><span className="schatting">≈ </span>{dagBedrag(d.inclusief)}</b></span>}
+                            <span><span className="label">{d.maaltijd ? <>Zonder<span className="lang"> maaltijd</span></> : 'Netto'}</span><b><span className="schatting">{d.strook ? '✓ ' : '≈ '}</span>{dagBedrag(d.netto)}</b></span>
+                            {d.maaltijd > 0 && <span className="met-eten"><span className="label">Met<span className="lang"> maaltijd</span></span><b><span className="schatting">{d.strook ? '✓ ' : '≈ '}</span>{dagBedrag(d.inclusief)}</b></span>}
                         </>}
                     </button>
                 );
@@ -1451,7 +1483,7 @@ Als je geen rooster of codes kunt vinden, antwoord dan alleen: GEEN_DATA`
                         onClose={() => kiesLoonDatum(null)}
                         onClick={ev => { if (ev.target === ev.currentTarget) ev.currentTarget.close(); }}>
                         <div className="dagloon-kop">
-                            <h2 id="dagloon-titel">Nettoraming · {kortDatum(loonDatum)}</h2>
+                            <h2 id="dagloon-titel">{d.strook ? 'Netto volgens verdeling' : 'Nettoraming'} · {kortDatum(loonDatum)}</h2>
                             <form method="dialog"><button className="dagloon-sluit" aria-label="Berekening sluiten">×</button></form>
                             {!d.reden && <p>{d.tijden.join(' · ')} · {urenEnMinuten(d.uren)} betaald{d.pauze > 0 ? ' · ' + urenEnMinuten(d.pauze) + ' pauze' : ''}</p>}
                         </div>
@@ -1462,11 +1494,24 @@ Als je geen rooster of codes kunt vinden, antwoord dan alleen: GEEN_DATA`
                                 {Object.entries(window.Dagloon.inhoudingen).map(([k, naam]) => d[k] > 0 ? rij(naam, -d[k]) : null)}
                                 {rij('Nettoloon', d.nettoLoon, 'dagloon-som')}
                                 {rij('Reiskosten', d.reiskosten)}
-                                {d.maaltijd > 0 && rij('Maaltijdvergoeding (max.)', d.maaltijd)}
+                                {d.maaltijd > 0 && rij(d.strook ? 'Maaltijdvergoeding' : 'Maaltijdvergoeding (max.)', d.maaltijd)}
                                 <div className="dagloon-netto">
                                     {rij(d.maaltijd ? 'Netto zonder maaltijd' : 'Netto incl. reiskosten', d.netto)}
-                                    {d.maaltijd > 0 && rij('Netto met maaltijd (max.)', d.inclusief)}
+                                    {d.maaltijd > 0 && rij(d.strook ? 'Netto met maaltijd' : 'Netto met maaltijd (max.)', d.inclusief)}
                                 </div>
+                                {d.strook ? <>
+                                    <p className="dagloon-uitleg"><strong>Volgens loonstrook P{d.p.nr} en urenbijlage</strong><br/>
+                                        Het uurloon is {euro(d.uurloon)}. De toeslagen volgen de werkelijk geboekte uren. De loonheffing is verdeeld naar fiscaal loon en het pensioen naar betaalde uren.
+                                        {d.maaltijd > 0 && ' De maaltijdvergoeding is aan de passende dienst toegerekend.'}</p>
+                                    <details className="dagloon-uitleg">
+                                        <summary>Controle met loonstrook P{d.p.nr}</summary>
+                                        {rij('Alle werkdagen samen', d.strook.werkdagen)}
+                                        {d.strook.verlof !== 0 && rij('Betaald verlof', d.strook.verlof)}
+                                        {d.strook.correcties !== 0 && rij('Correcties eerdere perioden', d.strook.correcties)}
+                                        {rij('Uitbetaald volgens loonstrook', d.strook.totaal, 'dagloon-som')}
+                                        <p>De verdeling sluit aan tot op de cent. Trigion vermeldt geen afzonderlijk nettoloon per werkdag.</p>
+                                    </details>
+                                </> : <>
                                 <p className="dagloon-uitleg">{d.maaltijd
                                     ? 'Je dienst begint vóór 13.00 uur en eindigt na 19.00 uur. Het hogere bedrag geldt als je de volledige maaltijdvergoeding krijgt.'
                                     : 'Geen maaltijdvergoeding volgens de roostertijden. Die kan wel gelden als je dienst onverwacht minstens twee uur uitloopt.'}</p>
@@ -1480,6 +1525,7 @@ Als je geen rooster of codes kunt vinden, antwoord dan alleen: GEEN_DATA`
                                     {d.projectie && <p>{d.week ? 'Voor de extra week rond de jaarwisseling is gerekend met de tarieven van 2026 en uitbetaling in januari.' : 'Vanaf 4 januari gelden de nieuwe cao-bedragen, uitgaande van dezelfde schaal, trede en reisafstand.'} Pensioen en Whk blijven voorlopig geschat op basis van je eerdere loonstroken.</p>}
                                     <p>Alleen bekende toeslagen tellen mee. Onbevestigde wijzigingen, bijzondere uitkeringen en correcties kunnen op de loonstrook anders uitvallen.</p>
                                 </details>
+                                </>}
                             </>}
                         </div>
                     </dialog>
@@ -1797,7 +1843,7 @@ Als je geen rooster of codes kunt vinden, antwoord dan alleen: GEEN_DATA`
                             <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]"></span> Vrij</span>
                             <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-red-400 shadow-[0_0_8px_rgba(248,113,113,0.8)]"></span> Werken</span>
                             <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-orange-400 shadow-[0_0_8px_rgba(251,146,60,0.8)]"></span> Vakantie</span>
-                            {Object.keys(daglonen).length > 0 && <span className="dagloon-legenda">≈ Netto incl. reiskosten{Object.values(daglonen).some(l => l.maaltijd > 0 && l.datum.startsWith(loonMaand)) && <span> · Groen met maaltijd</span>}</span>}
+                            {Object.keys(daglonen).length > 0 && <span className="dagloon-legenda">Netto incl. reiskosten · ≈ geschat{afrekening && ' · ✓ loonstrook'}{Object.values(daglonen).some(l => l.maaltijd > 0 && l.datum.startsWith(loonMaand)) && <span> · Groen met maaltijd</span>}</span>}
                             <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-blue-400 shadow-[0_0_8px_rgba(96,165,250,0.8)]"></span> Geselecteerd</span>
                         </div>
                         <div className="grid grid-cols-7 bg-slate-900/80 text-center py-1.5 text-xs sm:text-sm font-bold text-slate-300 uppercase tracking-wider border-b border-white/10 shrink-0"><div>Ma</div><div>Di</div><div>Wo</div><div>Do</div><div>Vr</div><div>Za</div><div>Zo</div></div>

@@ -157,7 +157,62 @@
         for (const groep of groepen.values()) rekenPeriode(groep, profiel, bronnen, uit);
         return uit;
     }
-    const api = { bereken, posten, inhoudingen };
+    // Alleen geverifieerde perioden mogen de raming vervangen. Verlof en
+    // nabetalingen horen niet bij de gewerkte dagen van deze loonperiode.
+    function uitStroken(perioden, maand) {
+        const dagen = {};
+        for (const [id, r] of Object.entries(perioden || {})) {
+            if (!r || !Array.isArray(r.dagen) || !r.dagen.length || !/^\d{4}-\d\d$/.test(id)) continue;
+            const { jaar, nr, werkdagen, verlof, correcties, totaal } = r;
+            if (![jaar,nr,werkdagen,verlof,correcties,totaal].every(Number.isSafeInteger) ||
+                id !== jaar + '-' + String(nr).padStart(2, '0') ||
+                werkdagen + verlof + correcties !== totaal ||
+                new Set(r.dagen.map(d => d.datum)).size !== r.dagen.length ||
+                som(r.dagen, d => d.inclusief) !== werkdagen) continue;
+            const p = R.periode(jaar, nr);
+            if (!r.dagen.every(d => d.datum >= p.start && d.datum <= p.einde &&
+                /^\d{4}-\d\d-\d\d$/.test(d.datum) && Array.isArray(d.tijden) && d.tijden.length > 0 &&
+                d.tijden.every(t => /^\d\d:\d\d–\d\d:\d\d$/.test(t)) &&
+                d.uren > 0 && d.uren <= 24 && Number.isFinite(d.uurloon) &&
+                [...Object.keys(posten), ...Object.keys(inhoudingen), 'bruto', 'reiskosten', 'maaltijd',
+                    'netto', 'nettoLoon', 'inclusief'].every(k => Number.isSafeInteger(d[k]) && d[k] >= 0) &&
+                som(Object.keys(posten), k => d[k]) === d.bruto &&
+                d.bruto - som(Object.keys(inhoudingen), k => d[k]) === d.nettoLoon &&
+                d.nettoLoon + d.reiskosten === d.netto && d.netto + d.maaltijd === d.inclusief)) continue;
+            for (const d of r.dagen) {
+                if (!maand || d.datum.startsWith(maand)) dagen[d.datum] = {
+                    ...d, p, strook: { werkdagen, verlof, correcties, totaal }
+                };
+            }
+        }
+        return dagen;
+    }
+
+    // De sleutel blijft op het gekoppelde apparaat en gaat nooit in de synchronisatie.
+    async function openDagen(pakket) {
+        if (!pakket || pakket.v !== 1 || location.protocol !== 'https:') return null;
+        const tijdelijk = sessionStorage.getItem('herstel_dagcode_nieuw');
+        const vast = localStorage.getItem('herstel_dagcode');
+        const bytes = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+        for (const code of new Set([tijdelijk, vast])) {
+            if (!code) continue;
+            try {
+                const sleutel = await crypto.subtle.importKey('raw', bytes(code), 'AES-GCM', false, ['decrypt']);
+                const data = await crypto.subtle.decrypt({ name:'AES-GCM', iv:bytes(pakket.iv),
+                    additionalData:new TextEncoder().encode('herstel.dagen.v1') }, sleutel, bytes(pakket.data));
+                const perioden = JSON.parse(new TextDecoder().decode(data));
+                const aantal = Object.keys(uitStroken(perioden)).length;
+                if (!aantal) continue;
+                if (tijdelijk === code) {
+                    localStorage.setItem('herstel_dagcode', code);
+                    sessionStorage.removeItem('herstel_dagcode_nieuw');
+                }
+                return perioden;
+            } catch { /* Onbekende koppeling laat de normale ramingen beschikbaar. */ }
+        }
+        return null;
+    }
+    const api = { bereken, posten, inhoudingen, uitStroken, openDagen };
     root.Dagloon = api;
     if (typeof module !== 'undefined') module.exports = api;
 })(typeof window === 'undefined' ? globalThis : window);
