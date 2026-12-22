@@ -1,25 +1,28 @@
 /* Compacte loonbalk. De breedte van het dagvak bepaalt de indeling. */
 .dagen-grid > .met-dagloon { min-width: 0; container-type: inline-size; }
 .dagloon-knop {
-    --inkt: #1c273f;
-    --zacht: #bfcbdf;
-    --munt: #a4f3d9;
+    --inkt: #442d40;
+    --zacht: #715661;
+    --accent: #9f4964;
+    --lijn: #e6bcca;
+    --vlak: #fff3f6;
+    --munt: #12634e;
     display: flex; align-items: center; justify-content: space-between;
     gap: 5px; flex: none; width: 100%; min-height: 26px; padding: 3px 8px;
     margin-top: 4px; border-radius: 7px;
-    background: linear-gradient(108deg, #303958, var(--inkt) 62%, #19273b);
-    box-shadow: inset 0 1px 0 #ffffff14, 0 1px 2px #1720331a;
-    color: #f5f8ff; font-size: 11.5px; line-height: 1.22;
+    background: linear-gradient(105deg, var(--vlak), #fff 76%);
+    box-shadow: inset 0 0 0 1px var(--lijn), 0 1px 2px #52324609;
+    color: var(--inkt); font-size: 11.5px; line-height: 1.22;
     font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer;
     transition: filter .16s ease, box-shadow .16s ease;
 }
 .dienstduur { font-size: 11px; font-weight: 600; color: #514658; white-space: nowrap; }
 .dagloon-knop .dienstduur {
-    display: flex; align-items: center; gap: 5px; color: #f1f3ff; font-size: inherit; font-weight: 500;
+    display: flex; align-items: center; gap: 5px; color: var(--inkt); font-size: inherit; font-weight: 500;
 }
 .dagloon-knop .duur-eenheid { margin-left: -2px; }
 .dagloon-knop .dienstduur::before, .dagbedragen .met-eten::before {
-    content: ""; flex: none; width: 13px; height: 13px; background: #becaff;
+    content: ""; flex: none; width: 13px; height: 13px; background: var(--accent);
     mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9.5'/%3E%3Cpath d='M12 6.5V12l3.6 2.2'/%3E%3C/svg%3E") center/contain no-repeat;
 }
 .dagbedragen { display: grid; margin-left: auto; white-space: nowrap; text-align: right; gap: 2px; }
@@ -32,12 +35,16 @@
 }
 .dagloon-knop:not(:has(.met-eten))::after {
     content: ""; width: 5px; height: 5px; margin: 0 1px 0 3px;
-    border-top: 1.5px solid #aebbd3; border-right: 1.5px solid #aebbd3; transform: rotate(45deg);
+    border-top: 1.5px solid var(--accent); border-right: 1.5px solid var(--accent); transform: rotate(45deg);
+}
+.dag-geselecteerd .dagloon-knop {
+    --inkt: #23395a; --zacht: #475f80; --accent: #42639f;
+    --lijn: #b7ccef; --vlak: #eef5ff;
 }
 @media (hover: hover) {
-    .dagloon-knop:hover { filter: brightness(1.16); box-shadow: 0 2px 6px #17203335; }
+    .dagloon-knop:hover { box-shadow: inset 0 0 0 1px var(--accent), 0 2px 5px #52324612; }
 }
-.dagloon-knop:active { filter: brightness(.9); }
+.dagloon-knop:active { filter: brightness(.97); }
 .dagloon-knop:focus-visible, .dagloon-sluit:focus-visible { outline: 2px solid #2563eb; outline-offset: 1px; }
 @media (min-width: 640px) and (min-height: 540px) {
     .kalender-vol .dagen-grid { grid-auto-rows: minmax(8.8rem, 1fr); }
@@ -47,7 +54,7 @@
     .dagloon-knop:has(.met-eten) .duur-eenheid { display: none; }
     .dagbedragen:has(.met-eten) { display: flex; gap: 8px; }
     .dagbedragen:has(.met-eten) .bedraglabel { display: none; }
-    .dagbedragen .met-eten { padding: 3px 6px; border-radius: 5px; background: #3ddbaa20; gap: 3px; }
+    .dagbedragen .met-eten { padding: 3px 6px; border-radius: 5px; background: #e0f6ee; gap: 3px; }
 }
 @container (max-width: 223.99px) {
     .dagloon-knop:has(.met-eten) { font-size: 10.5px; }
@@ -74,7 +81,7 @@
         font-size: clamp(7px, 18.5cqi, 10px); line-height: 1.15; letter-spacing: -.015em;
     }
     .dagloon-knop .dienstduur {
-        justify-content: center; width: 100%; background: #ffffff13; color: #dce3ff;
+        justify-content: center; width: 100%; background: transparent; color: var(--inkt);
         font-weight: 500; padding: 2px 0; gap: 2px;
     }
     .dagloon-knop .dienstduur::before { display: block; width: .95em; height: .95em; }
