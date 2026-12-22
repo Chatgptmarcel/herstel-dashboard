@@ -1,38 +1,89 @@
-/* Duur en netto blijven onder de diensten, buiten het schuivende deel. */
+/* Compacte loonbalk. De breedte van het dagvak bepaalt de indeling. */
 .dagen-grid > .met-dagloon { min-width: 0; container-type: inline-size; }
 .dagloon-knop {
-    display: flex; align-items: center; justify-content: space-between; gap: 3px;
-    flex: none; width: 100%; margin-top: 4px; padding: 3px 8px; border-radius: 6px;
-    background: #293449; box-shadow: inset 0 1px 0 #ffffff0f;
-    transition: background-color .15s ease;
-    color: #f2f5fa; font-size: 11px; line-height: 1.2; text-align: right;
-    font-weight: 400; font-variant-numeric: tabular-nums; cursor: pointer;
+    --inkt: #1c273f;
+    --zacht: #bfcbdf;
+    --munt: #a4f3d9;
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 5px; flex: none; width: 100%; min-height: 26px; padding: 3px 8px;
+    margin-top: 4px; border-radius: 7px;
+    background: linear-gradient(108deg, #303958, var(--inkt) 62%, #19273b);
+    box-shadow: inset 0 1px 0 #ffffff14, 0 1px 2px #1720331a;
+    color: #f5f8ff; font-size: 11.5px; line-height: 1.22;
+    font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer;
+    transition: filter .16s ease, box-shadow .16s ease;
 }
 .dienstduur { font-size: 11px; font-weight: 600; color: #514658; white-space: nowrap; }
-.dagloon-knop .dienstduur { color: #fff; }
-.dagbedragen .bedraglabel { color: #c3cee0; }
-.dagbedragen { display: grid; margin-left: auto; white-space: nowrap; }
-.dagbedragen .met-eten, .dagbedragen .met-eten .bedraglabel { color: #a7ebd8; }
-.dagloon-knop:hover { background: #374760; }
-.dagloon-knop:active { background: #192437; }
-.dagloon-knop:focus-visible, .dagloon-sluit:focus-visible { outline: 2px solid #1d4ed8; outline-offset: 1px; }
+.dagloon-knop .dienstduur {
+    display: flex; align-items: center; gap: 5px; color: #f1f3ff; font-size: inherit; font-weight: 500;
+}
+.dagloon-knop .duur-eenheid { margin-left: -2px; }
+.dagloon-knop .dienstduur::before, .dagbedragen .met-eten::before {
+    content: ""; flex: none; width: 13px; height: 13px; background: #becaff;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9.5'/%3E%3Cpath d='M12 6.5V12l3.6 2.2'/%3E%3C/svg%3E") center/contain no-repeat;
+}
+.dagbedragen { display: grid; margin-left: auto; white-space: nowrap; text-align: right; gap: 2px; }
+.dagbedragen > span { display: flex; align-items: center; justify-content: flex-end; gap: 5px; }
+.dagbedragen .bedraglabel { font-size: 10px; font-weight: 400; color: var(--zacht); }
+.dagbedragen .met-eten, .dagbedragen .met-eten .bedraglabel { color: var(--munt); }
+.dagbedragen .met-eten::before {
+    width: 12px; height: 12px; background: var(--munt);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 3v5a3 3 0 0 0 6 0V3M7 3v18M19 3c-3 2-4 5-4 10h4V3v18'/%3E%3C/svg%3E") center/contain no-repeat;
+}
+.dagloon-knop:not(:has(.met-eten))::after {
+    content: ""; width: 5px; height: 5px; margin: 0 1px 0 3px;
+    border-top: 1.5px solid #aebbd3; border-right: 1.5px solid #aebbd3; transform: rotate(45deg);
+}
+@media (hover: hover) {
+    .dagloon-knop:hover { filter: brightness(1.16); box-shadow: 0 2px 6px #17203335; }
+}
+.dagloon-knop:active { filter: brightness(.9); }
+.dagloon-knop:focus-visible, .dagloon-sluit:focus-visible { outline: 2px solid #2563eb; outline-offset: 1px; }
 @media (min-width: 640px) and (min-height: 540px) {
     .kalender-vol .dagen-grid { grid-auto-rows: minmax(8.8rem, 1fr); }
 }
-@container (max-width: 180px) {
-    .dagloon-knop, .dienstduur { font-size: 10px; }
-    .dagloon-knop { padding-inline: 5px; }
-    .duur-eenheid { display: none; }
+@container (min-width: 224px) {
+    .dagloon-knop:has(.met-eten) { padding-right: 3px; }
+    .dagloon-knop:has(.met-eten) .duur-eenheid { display: none; }
+    .dagbedragen:has(.met-eten) { display: flex; gap: 8px; }
+    .dagbedragen:has(.met-eten) .bedraglabel { display: none; }
+    .dagbedragen .met-eten { padding: 3px 6px; border-radius: 5px; background: #3ddbaa20; gap: 3px; }
 }
-@container (max-width: 148px) {
+@container (max-width: 223.99px) {
+    .dagloon-knop:has(.met-eten) { font-size: 10.5px; }
+    .dagloon-knop:has(.met-eten) .duur-eenheid, .dagbedragen .met-eten::before { display: none; }
+}
+@container (max-width: 186px) {
+    .dagloon-knop { padding: 3px 6px; font-size: 10.5px; min-height: 23px; }
+    .dagloon-knop .duur-eenheid, .dagloon-knop:not(:has(.met-eten))::after { display: none; }
+    .dagbedragen .bedraglabel { font-size: 9px; }
+    .dagloon-knop .dienstduur::before { width: 11px; height: 11px; }
+}
+@container (max-width: 166px) {
     .dagbedragen .bedraglabel { display: none; }
+    .dagbedragen .met-eten::before { display: block; width: 10px; height: 10px; }
 }
-@container (max-width: 100px) {
-    .dagloon-knop { flex-direction: column; align-items: center; gap: 1px; text-align: center; padding: 2px 0; margin-top: 2px; border-radius: 4px; }
-    .dagbedragen { margin: 0; }
+@container (max-width: 135px) {
+    .dagloon-knop, .dagloon-knop:has(.met-eten) { font-size: 10px; padding-inline: 5px; }
+    .dagloon-knop .dienstduur::before { display: none; }
 }
-@container (max-width: 74px) {
-    .dagloon-knop, .dagloon-knop .dienstduur { font-size: clamp(7px, 18cqi, 9px); line-height: 1.12; letter-spacing: -.02em; }
+@container (max-width: 119px) {
+    .dagloon-knop, .dagloon-knop:has(.met-eten) {
+        display: grid; justify-items: center; justify-content: stretch;
+        gap: 1px; padding: 0; margin-top: 2px; overflow: hidden; border-radius: 5px;
+        font-size: clamp(7px, 18.5cqi, 10px); line-height: 1.15; letter-spacing: -.015em;
+    }
+    .dagloon-knop .dienstduur {
+        justify-content: center; width: 100%; background: #ffffff13; color: #dce3ff;
+        font-weight: 500; padding: 2px 0; gap: 2px;
+    }
+    .dagloon-knop .dienstduur::before { display: block; width: .95em; height: .95em; }
+    .dagbedragen { margin: 0; gap: 1px; padding: 1px 0 2px; }
+    .dagbedragen > span { justify-content: center; gap: 0; }
+    .dagbedragen .met-eten::before { display: none; }
+}
+@container (max-width: 41px) {
+    .dagloon-knop .dienstduur::before { display: none; }
 }
 @media (max-width: 639.9px), (max-height: 539.9px) {
     .kalender-vol .dagen-grid { grid-auto-rows: minmax(6rem, 1fr); }
@@ -64,4 +115,12 @@
 .dagloon-status > div { flex: 1 1 auto; width: auto; white-space: nowrap; }
 @container (max-width: 134px) {
     .dagloon-status > div { font-size: 9px; }
+}
+@media (min-width: 640px) and (min-height: 540px) {
+    .met-dagloon .dagloon-status > div { line-height: 1.15; padding-block: 1px; }
+    .met-dagloon .group\/shift { margin-bottom: 0; }
+}
+@container (min-width: 120px) and (max-width: 223.99px) {
+    .dagloon-knop:has(.met-eten) { padding-block: 2px; margin-top: 3px; }
+    .dagbedragen:has(.met-eten) { gap: 1px; }
 }
