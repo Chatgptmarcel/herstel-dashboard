@@ -1,36 +1,32 @@
-/* Bedrag blijft buiten het schuivende deel van een werkdag staan. */
+/* Duur en netto blijven onder de diensten, buiten het schuivende deel. */
 .dagen-grid > .met-dagloon { min-width: 0; container-type: inline-size; }
 .dagloon-knop {
-    flex: none; width: 100%; margin-top: 3px; border-top: 1px solid #9f123929;
-    padding: 3px 2px 0; color: #881337; font-size: 12px; line-height: 1.28;
-    font-weight: 700; font-variant-numeric: tabular-nums; cursor: pointer;
+    display: flex; align-items: flex-end; justify-content: space-between; gap: 3px;
+    flex: none; width: 100%; margin-top: 3px; padding: 1px 2px;
+    color: #5c5360; font-size: 11px; line-height: 1.27; text-align: right;
+    font-weight: 400; font-variant-numeric: tabular-nums; cursor: pointer;
 }
-.dagloon-knop > span { display: flex; justify-content: space-between; align-items: baseline; gap: 2px; }
-.dagloon-knop b { font-size: 14px; font-weight: 800; white-space: nowrap; }
-.dagloon-knop .met-eten { font-size: 11px; color: #075e51; }
-.dagloon-knop .met-eten b { font-size: 12px; }
-.dagloon-knop:hover { background: #ffffff85; border-radius: 4px; }
+.dienstduur { font-size: 11px; font-weight: 600; color: #514658; white-space: nowrap; }
+.dagbedragen { display: grid; margin-left: auto; white-space: nowrap; }
+.dagbedragen .met-eten { color: #406359; }
+.dagloon-knop:hover { background: #ffffff75; border-radius: 4px; color: #262133; }
 .dagloon-knop:focus-visible, .dagloon-sluit:focus-visible { outline: 2px solid #1d4ed8; outline-offset: 1px; }
-.dag-geselecteerd .dagloon-knop { color: #1e3a8a; border-color: #1e3a8a30; }
 @media (min-width: 640px) and (min-height: 540px) {
     .kalender-vol .dagen-grid { grid-auto-rows: minmax(8.8rem, 1fr); }
 }
-@container (max-width: 151px) {
-    .dagloon-knop { font-size: 10px; padding-inline: 0; }
-    .dagloon-knop b { font-size: 12px; }
-    .dagloon-knop .met-eten, .dagloon-knop .met-eten b { font-size: 10px; }
-    .dagloon-knop .lang { display: none; }
+@container (max-width: 180px) {
+    .dagloon-knop, .dienstduur { font-size: 10px; padding-inline: 0; }
+    .duur-eenheid { display: none; }
 }
-@container (max-width: 110px) {
-    .dagloon-knop > span { justify-content: center; }
-    .dagloon-knop .label { display: none; }
-    .dagloon-knop b, .dagloon-knop .met-eten b { font-size: clamp(8px, 17cqi, 12px); letter-spacing: -.025em; }
+@container (max-width: 135px) {
+    .dagbedragen .bedraglabel { display: none; }
+}
+@container (max-width: 100px) {
+    .dagloon-knop { flex-direction: column; align-items: center; gap: 1px; text-align: center; padding: 0; margin-top: 1px; }
+    .dagbedragen { margin: 0; }
 }
 @container (max-width: 74px) {
-    .dagloon-knop { font-size: 8px; line-height: 1.14; margin-top: 1px; padding-top: 2px; }
-    .dagloon-knop .schatting { display: none; }
-    .dagloon-knop b { font-size: clamp(7px, 21cqi, 11px); }
-    .dagloon-knop .met-eten b { font-size: clamp(7px, 21cqi, 11px); }
+    .dagloon-knop, .dagloon-knop .dienstduur { font-size: clamp(7px, 18cqi, 9px); line-height: 1.15; letter-spacing: -.02em; }
 }
 @media (max-width: 639.9px), (max-height: 539.9px) {
     .kalender-vol .dagen-grid { grid-auto-rows: minmax(6rem, 1fr); }
@@ -58,8 +54,6 @@
 .dagloon-uitleg summary { cursor: pointer; font-weight: 700; color: #304568; }
 .dagloon-uitleg p { margin: 6px 0; }
 
-.dagloon-legenda { color: #fed7e2; }
-.dagloon-legenda span { color: #99f6e4; }
 .dagloon-status { margin-top: auto; display: flex; flex-wrap: wrap; gap: 2px; }
 .dagloon-status > div { flex: 1 1 auto; width: auto; white-space: nowrap; }
 @container (max-width: 134px) {

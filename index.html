@@ -1453,20 +1453,53 @@ Als je geen rooster of codes kunt vinden, antwoord dan alleen: GEEN_DATA`
             }, [rosterShifts, rosterOverrides, manualShifts, inkomenProfiel, loonMaand, calendarFilters.showWork, afrekening]);
 
             const dagBedrag = centen => euro(centen / 100).replace(/\s/g, '');
-            const loonKnop = datum => {
+            // Lengte vanaf opkomst tot einde, inclusief pauze. Losse diensten
+            // tellen samen, de tussenliggende vrije tijd en overlap tellen niet mee.
+            const dienstduur = (datum, events) => {
+                const blokken = [];
+                for (const e of events) {
+                    if (e.isNote || !['roster', 'manual'].includes(e.type) || e.status === 'CANCELLED' ||
+                        isVerlofachtig(e.summary) || /ziek|vakantie|roostervrij/i.test(e.summary || '')) continue;
+                    let begin = new Date(e.sortStart), eind = new Date(e.sortEnd);
+                    if (e.isG4SShift) {
+                        const t = (e.summary || '').match(/(\d{1,2})[:.](\d{2})\s*[-–]\s*(\d{1,2})[:.](\d{2})/);
+                        if (!t) continue;
+                        begin.setHours(+t[1], +t[2], 0, 0);
+                        eind.setHours(+t[3], +t[4], 0, 0);
+                    }
+                    if (e.type === 'manual' && eind < begin) eind.setDate(eind.getDate() + 1);
+                    if (eind > begin) blokken.push([+begin, +eind]);
+                }
+                let grens = 0, duur = 0;
+                for (const [van, tot] of blokken.sort((a,b) => a[0] - b[0])) {
+                    duur += Math.max(0, tot - Math.max(van, grens));
+                    grens = Math.max(grens, tot);
+                }
                 const d = daglonen[datum];
-                if (!d) return null;
-                const tekst = d.reden || `${d.strook ? 'Verdeeld volgens loonstrook' : 'Geschat'} netto ${dagBedrag(d.netto)} inclusief reiskosten`
-                    + (d.maaltijd ? `, met maximale maaltijdvergoeding ${dagBedrag(d.inclusief)}` : ', zonder maaltijdvergoeding');
+                return Math.round(duur / 60000) || (d && !d.reden ? Math.round((d.uren + d.pauze) * 60) : 0);
+            };
+            const korteDuur = min => min < 60 ? min + ' min' :
+                Math.floor(min / 60) + ' u' + (min % 60 ? ' ' + String(min % 60).padStart(2, '0') : '');
+            const loonKnop = (datum, events) => {
+                const d = daglonen[datum];
+                const minuten = dienstduur(datum, events);
+                const duur = minuten ? <span className="dienstduur">{korteDuur(minuten)}{minuten > 60 && minuten % 60 !== 0 && <span className="duur-eenheid"> min</span>}</span> : null;
+                if (!d) return duur;
+                const tekst = (minuten ? 'Dienst ' + urenEnMinuten(minuten / 60) + ' inclusief pauze. ' : '')
+                    + (d.reden || `${d.strook ? 'Verdeeld volgens loonstrook' : 'Geschat'} netto ${dagBedrag(d.netto)} inclusief reiskosten`
+                    + (d.maaltijd ? `, met maaltijdvergoeding ${dagBedrag(d.inclusief)}` : ', zonder maaltijdvergoeding'));
                 return (
                     <button type="button" className="dagloon-knop" data-dagloon={datum} data-bron={d.strook ? 'strook' : 'raming'}
                         aria-haspopup="dialog" aria-label={kortDatum(datum) + ' · ' + tekst + '. Bekijk de berekening.'}
                         title={tekst + ' · Bekijk de berekening'}
                         onClick={ev => { ev.stopPropagation(); kiesLoonDatum(datum); }}>
-                        {d.reden ? 'Loon onbekend' : <>
-                            <span><span className="label">{d.maaltijd ? <>Zonder<span className="lang"> maaltijd</span></> : 'Netto'}</span><b><span className="schatting">{d.strook ? '✓ ' : '≈ '}</span>{dagBedrag(d.netto)}</b></span>
-                            {d.maaltijd > 0 && <span className="met-eten"><span className="label">Met<span className="lang"> maaltijd</span></span><b><span className="schatting">{d.strook ? '✓ ' : '≈ '}</span>{dagBedrag(d.inclusief)}</b></span>}
-                        </>}
+                        {duur}
+                        <span className="dagbedragen">
+                            {d.reden ? 'Loon onbekend' : <>
+                                <span><span className="bedraglabel">Netto </span>{!d.strook && '≈ '}{dagBedrag(d.netto)}</span>
+                                {d.maaltijd > 0 && <span className="met-eten"><span className="bedraglabel">Met maaltijd </span>{!d.strook && '≈ '}{dagBedrag(d.inclusief)}</span>}
+                            </>}
+                        </span>
                     </button>
                 );
             };
@@ -1485,7 +1518,7 @@ Als je geen rooster of codes kunt vinden, antwoord dan alleen: GEEN_DATA`
                         <div className="dagloon-kop">
                             <h2 id="dagloon-titel">{d.strook ? 'Netto volgens verdeling' : 'Nettoraming'} · {kortDatum(loonDatum)}</h2>
                             <form method="dialog"><button className="dagloon-sluit" aria-label="Berekening sluiten">×</button></form>
-                            {!d.reden && <p>{d.tijden.join(' · ')} · {urenEnMinuten(d.uren)} betaald{d.pauze > 0 ? ' · ' + urenEnMinuten(d.pauze) + ' pauze' : ''}</p>}
+                            {!d.reden && <p>{d.tijden.join(' · ')} · {urenEnMinuten(d.uren + d.pauze)} totaal<br/>{urenEnMinuten(d.uren)} betaald{d.pauze > 0 ? ' · ' + urenEnMinuten(d.pauze) + ' pauze' : ''}</p>}
                         </div>
                         <div className="dagloon-inhoud">
                             {d.reden || <>
@@ -1676,7 +1709,7 @@ Als je geen rooster of codes kunt vinden, antwoord dan alleen: GEEN_DATA`
                                 {isArmDay && <div className="flex items-center text-[9px] sm:text-[11px] text-red-700 font-bold bg-white/50 p-0.5 rounded border border-red-100 w-full"><Activity size={10} className="mr-1"/> Armen</div>}
                                 </div>
                             </div>
-                            {hasWork && !isOnlyVerlof && loonKnop(dateKey)}
+                            {hasWork && !isOnlyVerlof && loonKnop(dateKey, allEvents)}
                         </div>
                     );
                 }
@@ -1843,7 +1876,6 @@ Als je geen rooster of codes kunt vinden, antwoord dan alleen: GEEN_DATA`
                             <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]"></span> Vrij</span>
                             <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-red-400 shadow-[0_0_8px_rgba(248,113,113,0.8)]"></span> Werken</span>
                             <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-orange-400 shadow-[0_0_8px_rgba(251,146,60,0.8)]"></span> Vakantie</span>
-                            {Object.keys(daglonen).length > 0 && <span className="dagloon-legenda">Netto incl. reiskosten · ≈ geschat{afrekening && ' · ✓ loonstrook'}{Object.values(daglonen).some(l => l.maaltijd > 0 && l.datum.startsWith(loonMaand)) && <span> · Groen met maaltijd</span>}</span>}
                             <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-blue-400 shadow-[0_0_8px_rgba(96,165,250,0.8)]"></span> Geselecteerd</span>
                         </div>
                         <div className="grid grid-cols-7 bg-slate-900/80 text-center py-1.5 text-xs sm:text-sm font-bold text-slate-300 uppercase tracking-wider border-b border-white/10 shrink-0"><div>Ma</div><div>Di</div><div>Wo</div><div>Do</div><div>Vr</div><div>Za</div><div>Zo</div></div>
@@ -1855,8 +1887,9 @@ Als je geen rooster of codes kunt vinden, antwoord dan alleen: GEEN_DATA`
                         {(() => {
                             const datum = new Date(`${detailDate}T00:00:00`);
                             const d = berekenDag(datum);
+                            const duur = dienstduur(d.dateKey, d.allEvents);
                             const status = d.hasWork && !d.isOnlyVerlof
-                                ? { t: 'Werken', c: 'text-red-300' }
+                                ? { t: duur ? 'Werken · ' + urenEnMinuten(duur / 60) + ' totaal' : 'Werken', c: 'text-red-300' }
                                 : ((d.isVakantieDag || d.isVerlofDag) ? { t: d.vrijLabel || 'Vakantie', c: 'text-orange-300' } : { t: 'Vrij', c: 'text-emerald-300' });
                             const heeftIets = d.vakantieEntries.length > 0 || d.allEvents.length > 0 || d.amberShift || d.salaryDay || d.trigionDay || d.daySoberCount > 0 || d.isArmDay;
                             return (
@@ -1924,6 +1957,12 @@ Als je geen rooster of codes kunt vinden, antwoord dan alleen: GEEN_DATA`
                                         })}
                                         {d.daySoberCount > 0 && <div className="flex items-center gap-1.5 text-xs p-2 rounded-lg bg-green-50 text-green-700 font-medium shadow-sm"><CheckCircle size={14}/> Dag {d.daySoberCount} nuchter</div>}
                                         {d.isArmDay && <div className="flex items-center gap-1.5 text-xs p-2 rounded-lg bg-red-50 text-red-700 font-bold shadow-sm"><Activity size={14}/> Armtraining</div>}
+                                        {d.hasWork && !d.isOnlyVerlof && daglonen[d.dateKey] && !daglonen[d.dateKey].reden && (
+                                            <button type="button" className="text-xs text-slate-300 text-left" onClick={() => kiesLoonDatum(d.dateKey)}>
+                                                {urenEnMinuten(daglonen[d.dateKey].uren)} betaald · {daglonen[d.dateKey].strook ? 'Loonstrook' : 'Geschat'} {dagBedrag(daglonen[d.dateKey].netto)} netto
+                                                {daglonen[d.dateKey].maaltijd > 0 && ' · ' + dagBedrag(daglonen[d.dateKey].inclusief) + ' met maaltijd'}
+                                            </button>
+                                        )}
                                         {!heeftIets && <p className="text-xs text-slate-400 italic">Niets op deze dag.</p>}
                                     </div>
                                 </>
